@@ -137,7 +137,7 @@ function M.createModuleDefaults()
                 outline_width = 2,
             },
             distance_font_settings = T{
-                font_alignment = gdi.Alignment.Left,
+                font_alignment = gdi.Alignment.Right,
                 font_family = 'Consolas',
                 font_height = 8,
                 font_color = 0xFFFFFFFF,

@@ -538,7 +538,7 @@ enemylist.DrawWindow = function(settings)
 
 				-- Show target's distance in a separate container to the right
 				if (gConfig.showEnemyDistance) then
-					local distanceOffsetX = 155;
+					local distanceOffsetX = -5;
 					local distanceOffsetY = 10;
 
 					-- Distance text
