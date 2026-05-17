@@ -21,7 +21,7 @@ local function ApplyOpacityToColor(color, opacity)
 end
 
 -- Layout constants
-local windowMargin = 6;  -- Extra margin around window content to prevent clipping
+local windowMargin = 2;  -- Extra margin around window content to prevent clipping
 
 -- Enemy tracking
 local allClaimedTargets = {};
@@ -224,13 +224,13 @@ enemylist.DrawWindow = function(settings)
 				-- Base values at scale 1.0: padding=10, nameToBarGap=10, barToInfoGap=5
 				local scaleX = entryWidth / 125;  -- 125 is the default barWidth
 				local scaleY = settings.barHeight / 10;  -- 10 is the default barHeight
-				local padding = math.max(10 * math.min(scaleX, scaleY), 2);  -- Minimum 2px padding
+				local padding = 6;--math.max(10 * math.min(scaleX, scaleY), 2);  -- Minimum 2px padding
 				local borderThickness = 2;
 
 				-- Calculate entry dimensions
 				-- Row 1: Name text (uses name_font_settings.font_height)
-				-- Row 2: HP bar (full width, uses barHeight)
-				-- Row 3: Distance (left) and HP% (right) - only if enabled
+				-- Row 2: HP%, HP Bar
+				-- Row 3: Target of target
 				local nameHeight = settings.name_font_settings.font_height;
 				local barHeight = settings.barHeight;
 				local nameToBarGap = math.max(10 * scaleY, 1);  -- Vertical spacing between name and HP bar
@@ -238,15 +238,8 @@ enemylist.DrawWindow = function(settings)
 
 				-- Calculate info row height based only on enabled features
 				local infoRowHeight = 0;
-				if (gConfig.showEnemyDistance and gConfig.showEnemyHPPText) then
-					-- Both enabled - use the max of both
-					infoRowHeight = math.max(settings.distance_font_settings.font_height, settings.percent_font_settings.font_height);
-				elseif (gConfig.showEnemyDistance) then
-					-- Only distance enabled
-					infoRowHeight = settings.distance_font_settings.font_height;
-				elseif (gConfig.showEnemyHPPText) then
-					-- Only HP% enabled
-					infoRowHeight = settings.percent_font_settings.font_height;
+				if (gConfig.showEnemyListTargets) then
+					infoRowHeight = settings.target_font_settings.font_height;
 				end
 
 				-- Calculate total height based on which rows are visible
@@ -265,9 +258,6 @@ enemylist.DrawWindow = function(settings)
 				if (gConfig.showEnemyHPPText) then
 					hpText = ('%.0f%%'):format(ent.HPPercent);
 				end
-
-				-- HP bar is full width (ensure minimum of 1px to prevent negative/zero width)
-				local barWidth = math.max(entryWidth - (padding * 2), 1);
 
 				-- ===== BACKGROUND & BORDER RENDERING =====
 				-- Draw bg fill first, then border on top; both before any content so progress bars / text overlay correctly.
@@ -340,10 +330,21 @@ enemylist.DrawWindow = function(settings)
 
 				imtext.Draw(drawList, displayName, nameX, nameY, nameColor, fontHeight);
 
-				-- ROW 2: HP Bar (full width)
+				-- ROW 2: HP Bar
 				local row2Y = nameY + nameHeight + nameToBarGap;
 				local barX = entryStartX + padding;
+				local barWidth = math.max(entryWidth - (padding * 2), 1);
+
 				imgui.SetCursorScreenPos({barX, row2Y});
+
+				if (gConfig.showEnemyHPPText) then
+					local hpColor = gConfig.colorCustomization.enemyList.percentTextColor;
+					local hpWidth, _ = imtext.Measure(hpText, settings.percent_font_settings.font_height);
+					imtext.Draw(drawList, hpText, entryStartX + padding, row2Y-2, gConfig.colorCustomization.enemyList.percentTextColor, settings.percent_font_settings.font_height);
+					local barX = entryStartX + padding + hpWidth + 5;  -- Add small gap between HP% text and bar
+					barWidth = barWidth - hpWidth - 5;  -- Reduce bar width to accommodate HP% text
+					imgui.SetCursorScreenPos({barX, row2Y});
+				end
 
 				local enemyGradient = GetCustomGradient(gConfig.colorCustomization.enemyList, 'hpGradient') or {'#e16c6c', '#fb9494'};
 				progressbar.ProgressBar(
@@ -352,22 +353,43 @@ enemylist.DrawWindow = function(settings)
 					{decorate = gConfig.showEnemyListBookends}
 				);
 
-				-- ROW 3: Distance (left aligned) and HP% (right aligned)
-				if (gConfig.showEnemyDistance or gConfig.showEnemyHPPText) then
-					local row3Y = row2Y + barHeight + barToInfoGap;
-
-					-- Distance text (left-aligned)
-					if (gConfig.showEnemyDistance) then
-						local distanceColor = gConfig.colorCustomization.enemyList.distanceTextColor;
-						imtext.Draw(drawList, distanceText, entryStartX + padding, row3Y, distanceColor, settings.distance_font_settings.font_height);
-					end
-
-					-- HP% text (right-aligned): measure width first, then position from right edge
-					if (gConfig.showEnemyHPPText) then
-						local hpColor = gConfig.colorCustomization.enemyList.percentTextColor;
-						local hpWidth, _ = imtext.Measure(hpText, settings.percent_font_settings.font_height);
-						imtext.Draw(drawList, hpText, entryStartX + entryWidth - padding - hpWidth, row3Y, hpColor, settings.percent_font_settings.font_height);
-					end
+				-- ROW 3: Target name
+				if (gConfig.showEnemyListTargets) then
+				    local row3Y = row2Y + barHeight + barToInfoGap;
+				
+				    local hasValidTarget = false;
+				    local targetName = nil;
+				
+				    if isPreviewMode then
+				        targetName = previewTargets[k];
+				        hasValidTarget = targetName ~= nil;
+				    else
+				        local targetIdx = actionTracker.GetLastTarget(ent.ServerId);
+				        if (targetIdx ~= nil) then
+				            local targetEntity = GetEntity(targetIdx);
+				            if (targetEntity ~= nil and targetEntity.Name ~= nil) then
+				                targetName = targetEntity.Name;
+				                hasValidTarget = true;
+				            end
+				        end
+				    end
+				
+				    if (hasValidTarget and targetName) then
+				        local targetTextColor = gConfig.colorCustomization.enemyList.targetNameTextColor or 0xFFFFAA00;
+				        local maxTargetNameWidth = entryWidth - (padding * 2);
+				        local targetFontHeight = settings.target_font_settings.font_height;
+					
+				        local targetNameCache = truncatedTargetNameCache[k];
+				        local displayTargetName;
+				        if targetNameCache and targetNameCache.name == targetName and targetNameCache.maxWidth == maxTargetNameWidth and targetNameCache.fontHeight == targetFontHeight then
+				            displayTargetName = targetNameCache.truncated;
+				        else
+				            displayTargetName = TruncateTextToFit(targetName, maxTargetNameWidth, targetFontHeight);
+				            truncatedTargetNameCache[k] = {name = targetName, maxWidth = maxTargetNameWidth, fontHeight = targetFontHeight, truncated = displayTargetName};
+				        end
+					
+				        imtext.Draw(drawList, displayTargetName, entryStartX+padding, row3Y, targetTextColor, targetFontHeight);
+				    end
 				end
 
 				-- ===== DEBUFF ICONS =====
@@ -407,73 +429,16 @@ enemylist.DrawWindow = function(settings)
 					end
 				end
 
-				-- ===== ENEMY TARGET CONTAINER =====
-				-- Show target's name in a separate container to the right
-				if (gConfig.showEnemyListTargets) then
-					local hasValidTarget = false;
-					local targetName = nil;
+				-- Show target's distance in a separate container to the left
+				if (gConfig.showEnemyDistance) then
+					local distanceOffsetX = -8;
+    				local distanceOffsetY = 15;
 
-					if isPreviewMode then
-						-- Use preview target data
-						targetName = previewTargets[k];
-						hasValidTarget = targetName ~= nil;
-					else
-						-- Normal mode: get real target from action tracker
-						local targetIdx = actionTracker.GetLastTarget(ent.ServerId);
-						if (targetIdx ~= nil) then
-							local targetEntity = GetEntity(targetIdx);
-							if (targetEntity ~= nil and targetEntity.Name ~= nil) then
-								targetName = targetEntity.Name;
-								hasValidTarget = true;
-							end
-						end
-					end
-
-					if (hasValidTarget and targetName) then
-						-- Position target container using configurable offsets
-						local targetOffsetX = gConfig.enemyListTargetOffsetX or 10;
-						local targetOffsetY = gConfig.enemyListTargetOffsetY or 0;
-						local targetContainerX = entryStartX + entryWidth + targetOffsetX;
-						local targetContainerY = entryStartY + targetOffsetY;
-
-						-- Target container dimensions (configurable width)
-						local targetWidth = gConfig.enemyListTargetWidth or 100;
-						local targetPadding = 6;
-						local targetNameHeight = settings.target_font_settings.font_height;
-						local targetTotalHeight = (targetPadding * 2) + targetNameHeight;
-
-						-- Target container background fill
-						local targetBgColor = gConfig.colorCustomization.enemyList.targetBackgroundColor or gConfig.colorCustomization.enemyList.backgroundColor;
-						local targetBgOpacity = gConfig.enemyListTargetBackgroundOpacity;
-						if (targetBgOpacity ~= nil and targetBgOpacity < 1.0) then
-							targetBgColor = ApplyOpacityToColor(targetBgColor, targetBgOpacity);
-						end
-						drawList:AddRectFilled(
-							{targetContainerX, targetContainerY},
-							{targetContainerX + targetWidth, targetContainerY + targetTotalHeight},
-							imgui.GetColorU32(ARGBToRGBA(targetBgColor)),
-							bgRadius,
-							ImDrawCornerFlags_All
-						);
-
-						-- Target name text
-						local targetTextColor = gConfig.colorCustomization.enemyList.targetNameTextColor or 0xFFFFAA00;
-						-- Truncate name to fit (use cache to avoid per-frame binary search)
-						local maxTargetNameWidth = targetWidth - (targetPadding * 2);
-						local targetFontHeight = settings.target_font_settings.font_height;
-						local targetNameCache = truncatedTargetNameCache[k];
-						local displayTargetName;
-						if targetNameCache and targetNameCache.name == targetName and targetNameCache.maxWidth == maxTargetNameWidth and targetNameCache.fontHeight == targetFontHeight then
-							-- Cache hit - reuse truncated name
-							displayTargetName = targetNameCache.truncated;
-						else
-							-- Cache miss - compute and store (font height affects text width measurement)
-							displayTargetName = TruncateTextToFit(targetName, maxTargetNameWidth, targetFontHeight);
-							truncatedTargetNameCache[k] = {name = targetName, maxWidth = maxTargetNameWidth, fontHeight = targetFontHeight, truncated = displayTargetName};
-						end
-
-						imtext.Draw(drawList, displayTargetName, targetContainerX + targetPadding, targetContainerY + targetPadding, targetTextColor, targetFontHeight);
-					end
+					local distanceColor = gConfig.colorCustomization.enemyList.distanceTextColor;
+					local distanceWidth, _ = imtext.Measure(distanceText, settings.distance_font_settings.font_height);
+					local distanceX = entryStartX + distanceOffsetX - distanceWidth;
+					local distanceY = entryStartY + distanceOffsetY;  -- Adjust Y offset as needed
+					imtext.Draw(drawList, distanceText, distanceX, distanceY, distanceColor, settings.distance_font_settings.font_height);
 				end
 
 				-- Add a click target over the entire entry to /target that mob (disabled in limited mode, preview mode, config open, or by config)
