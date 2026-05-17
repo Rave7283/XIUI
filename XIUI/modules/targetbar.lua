@@ -75,9 +75,13 @@ targetbar.DrawWindow = function(settings)
     -- Obtain the player target entity (account for subtarget)
 	local playerTarget = GetTargetSafe();
 	local targetIndex;
+	local subTargetIndex;
 	local targetEntity;
 	if (playerTarget ~= nil) then
-		targetIndex, _ = GetTargets();
+		targetIndex, subTargetIndex = GetTargets();
+		if (not gConfig.showSubtargetBar and subTargetIndex ~= nil and subTargetIndex ~= 0) then
+			targetIndex = subTargetIndex;
+		end
 		targetEntity = GetEntity(targetIndex);
 	end
     if (targetEntity == nil or targetEntity.Name == nil) then
