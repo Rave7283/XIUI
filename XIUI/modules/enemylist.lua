@@ -150,11 +150,11 @@ enemylist.DrawWindow = function(settings)
 			subTargetActive = GetSubTargetActive();
 			targetIndex, subTargetIndex = GetTargets();
 			-- Swap to highlight the subtarget cursor (what you'll act on) instead of original target
-			if (subTargetActive) then
-				local tempTarget = targetIndex;
-				targetIndex = subTargetIndex;
-				subTargetIndex = tempTarget;
-			end
+			--if (subTargetActive) then
+			--	local tempTarget = targetIndex;
+			--	targetIndex = subTargetIndex;
+			--	subTargetIndex = tempTarget;
+			--end
 		end
 
 		-- Cache entity manager once per frame (avoid repeated GetEntitySafe() calls)
@@ -287,7 +287,7 @@ enemylist.DrawWindow = function(settings)
 
 				if (gConfig.showEnemyListBorders) then
 					local borderColor;
-					if (subTargetIndex ~= nil and k == subTargetIndex) then
+					if (subTargetActive and subTargetIndex ~= nil and k == subTargetIndex) then
 						-- Subtarget border - use configured color
 						borderColor = imgui.GetColorU32(ARGBToRGBA(gConfig.colorCustomization.enemyList.subtargetBorderColor));
 					elseif (targetIndex ~= nil and k == targetIndex) then
@@ -400,8 +400,7 @@ enemylist.DrawWindow = function(settings)
 						-- Use preview debuff data
 						buffIds = previewDebuffs[k];
 					elseif entityMgr ~= nil then
-						-- Use cached entity manager (avoid repeated GetEntitySafe() calls)
-						buffIds = debuffHandler.GetActiveDebuffs(entityMgr:GetServerId(k));
+						buffIds, buffTimes = debuffHandler.GetActiveDebuffs(entityMgr:GetServerId(k));
 					end
 					if (buffIds ~= nil and #buffIds > 0) then
 						local debuffX;
@@ -422,7 +421,7 @@ enemylist.DrawWindow = function(settings)
 						imgui.SetNextWindowPos({debuffX, debuffY});
 						if (imgui.Begin('EnemyDebuffs'..k, true, bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoDocking))) then
 							imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, {1, 1});
-							DrawStatusIcons(buffIds, settings.iconSize, settings.maxIcons, 1);
+							DrawStatusIcons(buffIds, settings.iconSize, settings.maxIcons, 1, false, 0, buffTimes, nil);
 							imgui.PopStyleVar(1);
 						end
 						imgui.End();

@@ -52,11 +52,11 @@ function M.GetSubTargetActive()
 
     -- Fallback: Check if there's a valid entity in sub-target slot (index 1)
     -- that differs from main target - indicates sub-targeting even if API doesn't report it
-    local mainTarget = playerTarget:GetTargetIndex(0);
-    local subTarget = playerTarget:GetTargetIndex(1);
-    if mainTarget ~= 0 and subTarget ~= 0 and subTarget ~= mainTarget then
-        return true;
-    end
+    --local mainTarget = playerTarget:GetTargetIndex(0);
+    --local subTarget = playerTarget:GetTargetIndex(1);
+    --if subTarget ~= 0 and subTarget ~= mainTarget then
+    --    return true;
+    --end
 
     return false;
 end

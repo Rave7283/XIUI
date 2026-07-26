@@ -960,108 +960,12 @@ function display.DrawMember(memIdx, settings, isLastVisibleMember)
                     imtext.Draw(textDrawList, tpText, tpTextX, tpTextY, tpColor, fontSizes.tp);
                 end
             end
+
+            imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, 1});
+            statusIcons.DrawStatusIconsInline(statusIcons.ReorderForStatusSide(memInfo.buffs, buffTable, cache.statusSide), settings.iconSize, 32, 1, textDrawList, statusHandler, buffTable);
+            imgui.PopStyleVar(1);
         end
 
-        -- Draw buffs/debuffs
-        if (partyIndex == 1 and memInfo.buffs ~= nil and #memInfo.buffs > 0) then
-            if (cache.statusTheme == 0 or cache.statusTheme == 1) then
-                for k in pairs(data.reusableBuffs) do data.reusableBuffs[k] = nil; end
-                for k in pairs(data.reusableDebuffs) do data.reusableDebuffs[k] = nil; end
-
-                local buffCount = 0;
-                local debuffCount = 0;
-                for i = 0, #memInfo.buffs do
-                    if (buffTable.IsBuff(memInfo.buffs[i])) then
-                        buffCount = buffCount + 1;
-                        data.reusableBuffs[buffCount] = memInfo.buffs[i];
-                    else
-                        debuffCount = debuffCount + 1;
-                        data.reusableDebuffs[debuffCount] = memInfo.buffs[i];
-                    end
-                end
-
-                -- Debuffs row (closest to party frame, at HP bar level)
-                local statusOffsetX = cache.statusOffsetX or 0;
-                local statusOffsetY = cache.statusOffsetY or 0;
-                if (debuffCount > 0) then
-                    if cache.statusSide == 0 then
-                        if data.debuffWindowX[memIdx] ~= nil then
-                            imgui.SetNextWindowPos({hpStartX - data.debuffWindowX[memIdx] - settings.buffOffset + statusOffsetX, hpStartY + statusOffsetY});
-                        end
-                    else
-                        if data.fullMenuWidth[partyIndex] ~= nil then
-                            local thisPosX, _ = imgui.GetWindowPos();
-                            imgui.SetNextWindowPos({ thisPosX + data.fullMenuWidth[partyIndex] + statusOffsetX, hpStartY + statusOffsetY });
-                        end
-                    end
-                    if (imgui.Begin('PlayerDebuffs'..memIdx, true, bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoDocking))) then
-                        imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, {3, 1});
-                        DrawStatusIcons(data.reusableDebuffs, settings.iconSize, 32, 1, true);
-                        imgui.PopStyleVar(1);
-                    end
-                    local debuffWindowSizeX, _ = imgui.GetWindowSize();
-                    data.debuffWindowX[memIdx] = debuffWindowSizeX;
-                    imgui.End();
-                end
-
-                -- Buffs row (above debuffs, further from party frame)
-                if (buffCount > 0) then
-                    if cache.statusSide == 0 then
-                        if data.buffWindowX[memIdx] ~= nil then
-                            imgui.SetNextWindowPos({hpStartX - data.buffWindowX[memIdx] - settings.buffOffset + statusOffsetX, hpStartY - settings.iconSize*1.2 + statusOffsetY});
-                        end
-                    else
-                        if data.fullMenuWidth[partyIndex] ~= nil then
-                            local thisPosX, _ = imgui.GetWindowPos();
-                            imgui.SetNextWindowPos({ thisPosX + data.fullMenuWidth[partyIndex] + statusOffsetX, hpStartY - settings.iconSize * 1.2 + statusOffsetY });
-                        end
-                    end
-                    if (imgui.Begin('PlayerBuffs'..memIdx, true, bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoDocking))) then
-                        imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, {3, 1});
-                        DrawStatusIcons(data.reusableBuffs, settings.iconSize, 32, 1, true);
-                        imgui.PopStyleVar(1);
-                    end
-                    local buffWindowSizeX, _ = imgui.GetWindowSize();
-                    data.buffWindowX[memIdx] = buffWindowSizeX;
-                    imgui.End();
-                end
-            elseif (cache.statusTheme == 2) then
-                local statusOffsetX = cache.statusOffsetX or 0;
-                local statusOffsetY = cache.statusOffsetY or 0;
-                local resetX, resetY = imgui.GetCursorScreenPos();
-                imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
-                imgui.SetNextWindowPos({mpStartX + statusOffsetX, mpStartY - settings.iconSize - settings.xivBuffOffsetY + statusOffsetY})
-                if (imgui.Begin('XIVStatus'..memIdx, true, bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoDocking))) then
-                    imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, 0});
-                    DrawStatusIcons(statusIcons.ReorderForStatusSide(memInfo.buffs, buffTable, cache.statusSide), settings.iconSize, 32, 1);
-                    imgui.PopStyleVar(1);
-                end
-                imgui.PopStyleVar(1);
-                imgui.End();
-                imgui.SetCursorScreenPos({resetX, resetY});
-            elseif (cache.statusTheme == 3) then
-                local statusOffsetX = cache.statusOffsetX or 0;
-                local statusOffsetY = cache.statusOffsetY or 0;
-                if cache.statusSide == 0 then
-                    if data.buffWindowX[memIdx] ~= nil then
-                        imgui.SetNextWindowPos({hpStartX - data.buffWindowX[memIdx] - settings.buffOffset + statusOffsetX, nameTextY - settings.iconSize/2 + statusOffsetY});
-                    end
-                else
-                    if data.fullMenuWidth[partyIndex] ~= nil then
-                        local thisPosX, _ = imgui.GetWindowPos();
-                        imgui.SetNextWindowPos({ thisPosX + data.fullMenuWidth[partyIndex] + statusOffsetX, nameTextY - settings.iconSize/2 + statusOffsetY });
-                    end
-                end
-                if (imgui.Begin('PlayerBuffs'..memIdx, true, bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoDocking))) then
-                    imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, {0, 3});
-                    DrawStatusIcons(statusIcons.ReorderBuffsClosest(memInfo.buffs, buffTable, cache.statusSide), settings.iconSize, 7, 3);
-                    imgui.PopStyleVar(1);
-                end
-                local buffWindowSizeX, _ = imgui.GetWindowSize();
-                data.buffWindowX[memIdx] = buffWindowSizeX;
-                imgui.End();
-            end
-        end
     end
 
     -- Sync indicator

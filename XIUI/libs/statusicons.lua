@@ -299,4 +299,53 @@ function M.DrawStatusIcons(statusIds, iconSize, maxColumns, maxRows, drawBg, xOf
     end
 end
 
+-- Draw status icons directly to a draw list (for rendering on top of backgrounds)
+-- @param statusIds: array of status IDs to draw
+-- @param iconSize: size of each icon in pixels
+-- @param maxColumns: max icons per row
+-- @param maxRows: max rows to display
+-- @param drawList: draw list to render to (required)
+-- @param statusHandler: the statushandler module
+-- @param buffTable: the bufftable module
+function M.DrawStatusIconsInline(statusIds, iconSize, maxColumns, maxRows, drawList, statusHandler, buffTableLib)
+    if (statusIds ~= nil and #statusIds > 0 and drawList ~= nil) then
+        local ffi = require('ffi');
+        local currentRow = 1;
+        local currentColumn = 0;
+        
+        for i = 1, #statusIds do
+            if (statusIds[i] == -1) then
+                break;
+            end
+            local icon = statusHandler.get_icon_from_theme(gConfig.statusIconTheme, statusIds[i]);
+            if (icon ~= nil) then
+                -- Get position for drawing
+                local iconPosX, iconPosY = imgui.GetCursorScreenPos();
+                
+                -- Draw icon to custom draw list
+                local iconPtr = tonumber(ffi.cast("uint32_t", icon));
+                drawList:AddImage(iconPtr, {iconPosX, iconPosY}, {iconPosX + iconSize, iconPosY + iconSize}, {0, 0}, {1, 1}, IM_COL32_WHITE);
+                
+                -- Advance imgui cursor and handle layout
+                imgui.Dummy({iconSize, iconSize});
+                
+                if (imgui.IsItemHovered()) then
+                    statusHandler.render_tooltip(statusIds[i]);
+                end
+                
+                currentColumn = currentColumn + 1;
+                if (currentColumn < maxColumns) then
+                    imgui.SameLine();
+                else
+                    currentRow = currentRow + 1;
+                    if (currentRow > maxRows) then
+                        return;
+                    end
+                    currentColumn = 0;
+                end
+            end
+        end
+    end
+end
+
 return M;
